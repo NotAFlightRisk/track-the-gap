@@ -50,6 +50,7 @@ describe('live', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.doUnmock('$app/env/private');
   });
 
   it('keeps the reading time of predictions it had to reuse', async () => {
@@ -208,6 +209,27 @@ describe('live', () => {
 
     expect(cold.predictions).toEqual(half.predictions);
     expect(cold.fetchedAt).toBe(half.fetchedAt);
+  });
+
+  it('keeps only the fields it reads from each prediction', async () => {
+    await fetching((url) =>
+      Promise.resolve(ok(arrivals(url) ? [{ ...prediction, bearing: '', modeName: 'tube' }] : []))
+    );
+    const { live } = await import('./tfl');
+
+    expect((await live()).predictions).toEqual([prediction]);
+  });
+
+  it.each([
+    ['15s', 15],
+    ['', 15],
+    ['2', 5],
+    ['30', 30]
+  ])('polls every %j as %i seconds', async (raw, seconds) => {
+    vi.doMock('$app/env/private', () => ({ TFL_POLL_SECONDS: raw }));
+    const { pollSeconds } = await import('./tfl');
+
+    expect(pollSeconds).toBe(seconds);
   });
 
   it('still throws on a cold isolate with nothing shelved', async () => {

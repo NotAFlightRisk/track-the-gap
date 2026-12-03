@@ -1,11 +1,11 @@
 /// <reference types="@sveltejs/adapter-cloudflare" />
 
-declare global {
-  namespace App {
-    interface Error {
-      message: string;
-    }
-  }
+declare module 'cloudflare:workers' {
+  export function waitUntil(work: Promise<unknown>): void;
 }
 
-export {};
+declare namespace App {
+  interface Error {
+    message: string;
+  }
+}

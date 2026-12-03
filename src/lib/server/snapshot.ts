@@ -1,3 +1,4 @@
+import { error } from '@sveltejs/kit';
 import { byUnhappiness, quantileStatus, type HealthStatus } from '#lib/config/health.js';
 import { LINES, lineById } from '#lib/config/lines.js';
 import {
@@ -290,7 +291,9 @@ function build(data: LiveData): { lines: LineView[]; meta: Meta } {
 let cached: { source: LiveData; lines: LineView[]; meta: Meta } | null = null;
 
 async function snapshot() {
-  const data = await live();
+  const data = await live().catch(() =>
+    error(503, 'TfL is not answering at the moment. Give it a minute and try again.')
+  );
   // A reading is only ever handed back as itself, so anything new to build is a new object.
   if (cached?.source !== data) cached = { source: data, ...build(data) };
   return cached;

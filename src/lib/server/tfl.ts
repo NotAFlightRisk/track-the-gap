@@ -1,9 +1,10 @@
 import { TFL_POLL_SECONDS, TFL_APP_KEY } from '$app/env/private';
+import { waitUntil } from 'cloudflare:workers';
 import { LINE_IDS } from '#lib/config/lines.js';
 import { worstFirst } from '#lib/config/severity.js';
 
 const BASE = 'https://api.tfl.gov.uk';
-const TTL = Math.max(5, Number(TFL_POLL_SECONDS ?? 15)) * 1000;
+const TTL = Math.max(5, Number(TFL_POLL_SECONDS) || 15) * 1000;
 const TIMEOUT = 6_000;
 // isolates barely outlive a visit, so the colo cache holds a reading for the next one
 const SHELF = 'https://track-the-gap.internal/live';
@@ -71,6 +72,21 @@ const readStatuses = (raw: unknown): LineStatus[] =>
     };
   });
 
+// TfL sends 21 fields a prediction and nearly three times the bytes we need
+const trim = (p: Prediction): Prediction => ({
+  vehicleId: p.vehicleId,
+  naptanId: p.naptanId,
+  lineId: p.lineId,
+  platformName: p.platformName,
+  direction: p.direction,
+  destinationNaptanId: p.destinationNaptanId,
+  destinationName: p.destinationName,
+  towards: p.towards,
+  expectedArrival: p.expectedArrival,
+  timeToStation: p.timeToStation,
+  currentLocation: p.currentLocation
+});
+
 /** The two feeds settle independently: losing line status must not throw away fresh predictions. */
 async function fetchLive(previous: LiveData | null): Promise<LiveData> {
   const [arrivals, status] = await Promise.allSettled([
@@ -81,7 +97,7 @@ async function fetchLive(previous: LiveData | null): Promise<LiveData> {
   const arrived = arrivals.status === 'fulfilled' && Array.isArray(arrivals.value);
   // Predictions carry the time they were read, so a reused set never looks freshly fetched.
   const read = arrived
-    ? { at: Date.now(), predictions: arrivals.value as Prediction[] }
+    ? { at: Date.now(), predictions: (arrivals.value as Prediction[]).map(trim) }
     : previous && { at: previous.fetchedAt, predictions: previous.predictions };
   if (!read) throw arrivals.status === 'rejected' ? arrivals.reason : new Error('No arrivals');
 
@@ -108,7 +124,7 @@ async function fromShelf(): Promise<LiveData | null> {
   return hit ? hit.json().catch(() => null) : null;
 }
 
-const toShelf = (data: LiveData) =>
+const toShelf = async (data: LiveData) =>
   shelf()
     ?.put(
       SHELF,
@@ -129,9 +145,9 @@ export async function live(): Promise<LiveData> {
   // a fetch dies with the request that made it, so nobody else gets to await it
   nextAttempt = now + TIMEOUT;
   return fetchLive(current)
-    .then(async (data) => {
+    .then((data) => {
       nextAttempt = data.stale ? Date.now() + TTL * 4 : 0;
-      if (!data.stale) await toShelf(data);
+      if (!data.stale) waitUntil(toShelf(data));
       return (current = data);
     })
     .catch((err: Error) => {

@@ -4,6 +4,7 @@ import adapterVercel from '@sveltejs/adapter-vercel';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 const plausible = process.env.PUBLIC_PLAUSIBLE_SCRIPT ?? '';
@@ -16,12 +17,16 @@ const adapters = {
   cloudflare: () => adapterCloudflare()
 };
 const adapter = adapters[process.env.ADAPTER as keyof typeof adapters] ?? adapters.vercel;
+const workersStandIn = fileURLToPath(new URL('src/lib/server/workers.ts', import.meta.url));
 
 export default defineConfig({
   define: {
     'import.meta.env.PUBLIC_PLAUSIBLE_SCRIPT': JSON.stringify(plausible),
     'import.meta.env.PUBLIC_SENTRY_DSN': JSON.stringify(sentry),
     'import.meta.env.SENTRY_RELEASE': JSON.stringify(process.env.GITHUB_SHA ?? '')
+  },
+  resolve: {
+    alias: process.env.ADAPTER === 'cloudflare' ? {} : { 'cloudflare:workers': workersStandIn }
   },
   plugins: [
     sveltekit({ preprocess: vitePreprocess(), adapter: adapter() }),
