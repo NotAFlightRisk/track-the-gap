@@ -32,7 +32,8 @@ jobs:
             run: npm test
           - label: build
             emoji: 🏗️
-            run: npm run build
+            run: npm run build && npx wrangler deploy --dry-run
+            adapter: cloudflare
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -43,6 +44,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: ${{ matrix.run }}
+        env:
+          ADAPTER: ${{ matrix.adapter }}
 
   image:
     name: 🐋 image
