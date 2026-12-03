@@ -38,6 +38,10 @@
   header {
     background: var(--brand);
     color: var(--brand-ink);
+
+    :global(:focus-visible) {
+      outline-color: var(--brand-ink);
+    }
   }
 
   .bar {
@@ -97,6 +101,10 @@
       font-weight: 500;
       text-decoration: none;
       white-space: nowrap;
+
+      &:focus-visible {
+        outline-offset: -3px;
+      }
 
       &:hover {
         background: color-mix(in oklab, white 12%, transparent);

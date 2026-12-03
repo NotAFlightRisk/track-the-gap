@@ -150,8 +150,12 @@
 
   @media (max-width: 1100px) {
     .row {
-      grid-template-columns: 1fr auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       row-gap: var(--space-3);
+    }
+
+    .name .badge {
+      white-space: normal;
     }
 
     .figures {
@@ -160,6 +164,12 @@
     }
 
     .strip {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .official {
       grid-column: 1 / -1;
     }
   }

@@ -146,10 +146,11 @@
     {/each}
 
     <section class="table">
-      <h2>Where the gaps are</h2>
+      <h2 id="gaps-title">Where the gaps are</h2>
       <p>{gapsBlurb(worst.length)}</p>
       {#if worst.length}
-        <div class="scroller">
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div class="scroller" tabindex="0" role="region" aria-labelledby="gaps-title">
           <table>
             <thead>
               <tr>
