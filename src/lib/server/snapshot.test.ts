@@ -36,18 +36,18 @@ const serving = (statuses: unknown, arrivals: 'ok' | 'down') => (url: URL) => {
 const officialOn = (view: { lines: { id: string; official: { description: string } }[] }) =>
   view.lines.find((line) => line.id === 'victoria')?.official.description;
 
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(START);
+  vi.resetModules();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
 describe('networkView while the arrivals feed is down', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(START);
-    vi.resetModules();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
   it('keeps taking official line status that is still arriving', async () => {
     vi.stubGlobal('fetch', vi.fn(serving(victoria('Good Service', 10), 'ok')));
     const { networkView } = await import('./snapshot');
@@ -60,5 +60,28 @@ describe('networkView while the arrivals feed is down', () => {
     vi.setSystemTime(AFTER_TWO);
     vi.stubGlobal('fetch', vi.fn(serving(victoria('Part Suspended', 3), 'down')));
     expect(officialOn(await networkView())).toBe('Part Suspended');
+  });
+});
+
+describe('networkView when something breaks', () => {
+  it('blames TfL with a 503 when there is no reading at all', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('TfL is having a moment')))
+    );
+    const { networkView } = await import('./snapshot');
+
+    await expect(networkView()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('lets its own mistakes through as errors, rather than blaming TfL', async () => {
+    const odd = { ...prediction, towards: 7 };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: URL) => Promise.resolve(ok(isArrivals(url) ? [odd] : [])))
+    );
+    const { networkView } = await import('./snapshot');
+
+    await expect(networkView()).rejects.toBeInstanceOf(TypeError);
   });
 });
