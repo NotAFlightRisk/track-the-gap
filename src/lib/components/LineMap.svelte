@@ -1,7 +1,7 @@
 <script lang="ts">
   import { STATUS_META } from '#lib/config/health.js';
   import { eta, headway } from '#lib/format.js';
-  import type { DirectionView, SegmentView } from '#lib/types.js';
+  import type { DirectionView, Headway, SegmentView } from '#lib/types.js';
 
   interface Props {
     direction: DirectionView;
@@ -37,16 +37,30 @@
     Array.from({ length: Math.floor(direction.span / 10) + 1 }, (_, i) => i * 10)
   );
 
+  const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
+  const nodes: SVGGElement[] = [];
+
+  const stop = $derived(
+    direction.segments.some((s) => s.key === selected) ? selected : direction.segments[0]?.key
+  );
+
+  const largest = ({ worst }: Headway) => (worst === null ? '' : `, largest gap ${headway(worst)}`);
+
   const describe = (segment: SegmentView) =>
     `${segment.fromName} to ${segment.toName}. ${STATUS_META[segment.headway.status].label}. ` +
     (segment.headway.observed === null
       ? 'No headway measured.'
-      : `Trains every ${headway(segment.headway.observed)}, timetable ${headway(segment.headway.expected)}.`);
+      : `Trains every ${headway(segment.headway.observed)}, timetable ${headway(segment.headway.expected)}${largest(segment.headway)}.`);
 
-  function activate(event: KeyboardEvent, key: string) {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    onselect(key);
+  function activate(event: KeyboardEvent, index: number) {
+    const step = STEPS[event.key];
+    if (step) {
+      event.preventDefault();
+      nodes[index + step]?.focus();
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onselect(direction.segments[index].key);
+    }
   }
 </script>
 
@@ -65,18 +79,19 @@
       {/each}
     </g>
 
-    {#each direction.segments as segment (segment.key)}
+    {#each direction.segments as segment, index (segment.key)}
       <g
+        bind:this={nodes[index]}
         class="segment"
         class:selected={selected === segment.key}
         data-status={segment.headway.status}
         role="button"
-        tabindex="0"
+        tabindex={stop === segment.key ? 0 : -1}
         aria-label={describe(segment)}
         aria-pressed={selected === segment.key}
         aria-controls={detailsId}
         onclick={() => onselect(segment.key)}
-        onkeydown={(event) => activate(event, segment.key)}
+        onkeydown={(event) => activate(event, index)}
         onmouseenter={() => onselect(segment.key)}
         onfocus={() => onselect(segment.key)}
       >

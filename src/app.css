@@ -19,14 +19,14 @@
 
   --text: light-dark(#0d1117, #e9edf3);
   --text-muted: light-dark(#57606e, #9aa5b4);
-  --text-faint: light-dark(#79828f, #79838f);
+  --text-faint: light-dark(#687180, #79838f);
 
   --normal: light-dark(#0a7a45, #3cc57f);
   --degraded: light-dark(#9a5a00, #eaa63f);
   --gap: light-dark(#bd1220, #ff7070);
   --bunching: light-dark(#6a2cba, #b592f2);
   --severe: light-dark(#8a0a16, #ff4f61);
-  --no-data: light-dark(#727c89, #6d7784);
+  --no-data: light-dark(#5f6874, #858f9d);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
