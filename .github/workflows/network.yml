@@ -62,7 +62,9 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           fi
-          git switch -c "$branch"
+          # the app can't push a branch whose workflows are older than main's
+          git fetch -q --depth=1 origin main
+          git switch -c "$branch" FETCH_HEAD
           git commit -am "chore(data): refresh the network model"
           git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$branch"
           printf '%s\n\n%s\n' "Topology, run times and timetabled headways, straight off the TfL API." \
