@@ -98,7 +98,7 @@ without touching the UI.
 
 The network model - topology, branches, run times and timetabled headways - is generated, not
 hand-written. `npm run network` rebuilds `src/lib/data/network.json` off the TfL API, and the
-🗺️ Network workflow does it monthly and opens a PR if anything moved.
+🗺️ Network workflow does it every Monday and opens a PR if anything moved.
 
 ---
 
