@@ -51,10 +51,9 @@ type StripLine = Pick<
 
 /** What the summary strip actually draws: one direction's trains, not the whole line's. */
 export function stripLabel({ name, spark, trains, sparkTowards, observed, expected }: StripLine) {
-  const some =
-    spark.length === trains ? `the line’s ${trains}` : `${spark.length} of the line’s ${trains}`;
+  const some = spark.length === trains ? 'the line’s' : `${spark.length} of the line’s`;
   const drawn = trains
-    ? `${sparkTowards}: ${some} train${trains === 1 ? '' : 's'}`
+    ? `${sparkTowards}: ${some} ${plural(trains, 'train')}`
     : 'No trains running';
   return `Train spacing on the ${name} line. ${drawn}. Across the line, ${spoken(observed, expected)}.`;
 }

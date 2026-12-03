@@ -185,10 +185,7 @@ const servesDirection = (
   return end.x > here.x;
 };
 
-/**
- * Some lines never publish a train identifier. Two predictions for one train resolve to the same
- * point on the time axis, so clustering by position rebuilds the trains anyway.
- */
+/** Rebuilds trains with no published id by clustering their predictions on the time axis. */
 function inferTrains(
   predictions: Prediction[],
   models: DirectionModel[],
@@ -268,8 +265,7 @@ export function buildTrains(
     if (train) trains.push(train);
   }
 
-  // A line can publish an id for some of a train's predictions and not others; the rebuilt copy
-  // of an already-identified train has to go, or it counts twice and invents a bunched pair.
+  // A rebuilt train that matches one with an id is the same train, so it only counts once
   const known = inferTrains(anonymous, models, options).filter(
     (candidate) =>
       !trains.some(

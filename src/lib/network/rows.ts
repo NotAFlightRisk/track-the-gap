@@ -3,11 +3,7 @@ import type { Pattern, Placement } from './types';
 /** Minutes of clearance kept between two branches sharing a row. */
 const PAD = 2;
 
-/**
- * Which horizontal lane each stop is drawn on. The longest route takes lane 0 and every branch
- * drops to the first lane its span is free on, so a line with five service patterns rarely needs
- * more than three rows.
- */
+/** Each stop's lane: the longest route gets 0, a branch the first lane its span is free on. */
 export function packRows(
   patterns: Pattern[],
   layout: Record<string, Placement>

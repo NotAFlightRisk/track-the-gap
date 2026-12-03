@@ -3,8 +3,7 @@ import type { HandleClientError } from '@sveltejs/kit/hooks';
 const dsn = import.meta.env.PUBLIC_SENTRY_DSN;
 let sentry: Promise<(error: unknown) => void> | undefined;
 
-// The SDK only downloads once something's actually broken, so pages that work never pay for it,
-// and if it can't load (offline, or a newer deploy) the report's dropped rather than thrown again
+// The SDK only downloads once something breaks, and if it won't load the report's dropped
 function report(error: unknown) {
   sentry ??= import('#lib/sentry.js').then(({ start }) => start(dsn)).catch(() => () => {});
   sentry.then((capture) => capture(error));

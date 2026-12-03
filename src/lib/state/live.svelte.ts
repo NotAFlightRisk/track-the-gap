@@ -4,10 +4,7 @@ interface Source<T> {
   seconds: number;
 }
 
-/**
- * Keeps a page on live data without a reload. The server-rendered payload stands in until the
- * first poll lands, and again the moment the URL changes, so a line swap never shows stale figures.
- */
+/** Polls for live data, showing the server's payload until a poll for the current URL lands. */
 export function createLive<T>(source: () => Source<T>) {
   let held = $state.raw<{ url: string; value: T } | null>(null);
   let failures = $state(0);
