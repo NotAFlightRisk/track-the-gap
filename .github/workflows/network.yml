@@ -2,7 +2,7 @@ name: 🗺️ Network
 
 on:
   schedule:
-    - cron: '17 4 1 * *'
+    - cron: '17 4 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -21,8 +21,12 @@ jobs:
       actions: write
       contents: write
       pull-requests: write
+    env:
+      HAS_BOT: ${{ secrets.BOT_PRIVATE_KEY != '' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 # zizmor: ignore[artipacked] this job pushes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
@@ -31,24 +35,40 @@ jobs:
       - name: Ask TfL what the network looks like now
         env:
           TFL_APP_KEY: ${{ secrets.TFL_APP_KEY }}
+          NETWORK_NOTES: ${{ runner.temp }}/notes.md
         run: npm run network
       - run: npm test
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: bot
+        if: env.HAS_BOT == 'true'
+        with:
+          client-id: Iv23liPIG7E12UlaQMaD
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Open a pull request if anything moved
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.bot.outputs.token || github.token }}
         run: |
           if git diff --quiet -- src/lib/data/network.json; then
             echo "No change to the network model" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           branch="network/$(date +%Y-%m-%d)"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$HAS_BOT" = true ]; then
+            git config user.name "notaflightrisk[bot]"
+            git config user.email "357864854+notaflightrisk[bot]@users.noreply.github.com"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          fi
           git switch -c "$branch"
           git commit -am "chore(data): refresh the network model"
-          git push -u origin "$branch"
-          gh pr create --fill --title "chore(data): refresh the network model" \
-            --body "Topology, run times and timetabled headways, straight off the TfL API."
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$branch"
+          printf '%s\n\n%s\n' "Topology, run times and timetabled headways, straight off the TfL API." \
+            "$(cat "$RUNNER_TEMP/notes.md")" > "$RUNNER_TEMP/body.md"
+          gh pr create --head "$branch" --title "chore(data): refresh the network model" \
+            --body-file "$RUNNER_TEMP/body.md"
           # a PR opened with github.token never triggers CI, so kick it off by hand
-          gh workflow run ci.yml --ref "$branch"
+          if [ "$HAS_BOT" != true ]; then gh workflow run ci.yml --ref "$branch"; fi
           echo "Opened a pull request from \`$branch\`" >> "$GITHUB_STEP_SUMMARY"

@@ -3,7 +3,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lostDayTypes } from './coverage.mjs';
+import { keepLostDays, lostRoutes, lostSegments } from './coverage.mjs';
 
 const LINES = [
   'bakerloo',
@@ -48,6 +48,7 @@ const cleanName = (name) =>
     .replace(/\s+Rail Station$/i, '')
     .replace(/\s+Station$/i, '')
     .replace(/\s+DLR$/i, '')
+    .replace(/-Underground$/i, '')
     .trim();
 
 const cleanRouteName = (name) =>
@@ -56,8 +57,7 @@ const cleanRouteName = (name) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-// TfL names a schedule "Monday - Friday", "Monday - Thursday", "Friday", and so on, and one
-// schedule can cover more than one of our day types.
+// one TfL schedule ("Monday - Friday", say) can cover more than one of our day types
 function dayTypes(name) {
   if (/sunday/i.test(name)) return ['sun'];
   if (/saturday/i.test(name)) return ['sat'];
@@ -76,10 +76,7 @@ function median(values) {
 // Timetables count from a 03:00-ish service start, so their hours run past 24.
 const hourOf = (minutes) => Math.floor(minutes / 60) % 24;
 
-/**
- * Timetabled departures grouped by the segment they start, keyed `from>to`. Splitting by the
- * journey's next stop is what keeps a junction's branches from propping each other up.
- */
+/** Departures by the segment they start, so a junction's branches don't prop each other up. */
 function departures(timetable, from) {
   const bySegment = new Map();
   for (const route of timetable?.routes ?? []) {
@@ -152,7 +149,7 @@ function layout(patterns, runTime) {
   );
 }
 
-async function buildDirection(lineId, direction, stations) {
+async function buildDirection(lineId, direction, stations, schedules) {
   const sequence = await api(`/Line/${lineId}/Route/Sequence/${direction}`, {
     serviceTypes: 'Regular',
     excludeCrowding: 'true'
@@ -199,6 +196,9 @@ async function buildDirection(lineId, direction, stations) {
       continue;
     }
     runTimes(timetable, observed);
+    for (const route of timetable.routes ?? []) {
+      for (const schedule of route.schedules ?? []) schedules.add(schedule.name);
+    }
     for (const [key, times] of departures(timetable, stop)) {
       const [segment, day] = key.split('|');
       const hours = hourlyHeadways(times);
@@ -237,28 +237,58 @@ async function buildDirection(lineId, direction, stations) {
   };
 }
 
+const dated = (iso) =>
+  new Date(iso).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Europe/London'
+  });
+
 async function main() {
   const stations = {};
   const lines = [];
-  await mkdir(dirname(OUT), { recursive: true });
-  const previous = await readFile(OUT, 'utf8').then(
-    (text) => JSON.parse(text).lines,
-    () => []
-  );
+  const schedules = {};
+  const previous = await readFile(OUT, 'utf8').then(JSON.parse, () => ({ lines: [] }));
 
   for (const lineId of LINES) {
     console.log(lineId);
     const directions = [];
+    schedules[lineId] = new Set();
     for (const direction of DIRECTIONS) {
-      const built = await buildDirection(lineId, direction, stations);
+      const built = await buildDirection(lineId, direction, stations, schedules[lineId]);
       if (built) directions.push(built);
     }
     if (directions.length) lines.push({ id: lineId, directions });
-    await writeFile(OUT, JSON.stringify({ generated: new Date().toISOString(), stations, lines }));
   }
 
-  const lost = lostDayTypes(previous, lines);
-  if (lost.length) throw new Error(`Timetabled days went missing: ${lost.join('; ')}`);
+  const lost = lostRoutes(previous.lines, lines);
+  if (lost.length) throw new Error(`Routes went missing: ${lost.join('; ')}`);
+
+  const nameOf = (id) => (stations[id] ?? previous.stations[id]).name;
+  const kept = keepLostDays(previous.lines, lines).map(
+    ({ line, direction, days }) =>
+      `- ${line} ${direction} ${days.join(', ')}, as TfL only sent ${[...schedules[line]].join(', ')}`
+  );
+  const gaps = lostSegments(previous.lines, lines).map(
+    ({ line, direction, from, to, days }) =>
+      `- ${line} ${direction}, ${nameOf(from)} to ${nameOf(to)}: ${days.join(', ')}`
+  );
+  const notes = [
+    kept.length && `Kept from the ${dated(previous.generated)} model:\n${kept.join('\n')}`,
+    gaps.length && `Lost their hours for a day, so check these before merging:\n${gaps.join('\n')}`
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  if (notes) console.log(`\n${notes}`);
+  if (process.env.NETWORK_NOTES) await writeFile(process.env.NETWORK_NOTES, notes);
+
+  const was = { stations: previous.stations, lines: previous.lines };
+  if (JSON.stringify({ stations, lines }) === JSON.stringify(was)) {
+    console.log('\nNo change to the network model');
+    return;
+  }
+  await mkdir(dirname(OUT), { recursive: true });
+  await writeFile(OUT, JSON.stringify({ generated: new Date().toISOString(), stations, lines }));
 
   console.log(
     `\n${lines.length} lines, ${Object.keys(stations).length} stations, ${calls} API calls`
