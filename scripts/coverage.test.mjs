@@ -44,10 +44,25 @@ describe('keepLostDays', () => {
       line('central', direction('inbound', { 'A>B': hours(['fri', 'sat', 'sun'], 90) }))
     ];
 
-    expect(keepLostDays(before, after)).toEqual([{ line: 'central', days: ['mon-thu'] }]);
+    expect(keepLostDays(before, after)).toEqual([
+      { line: 'central', direction: 'inbound', days: ['mon-thu'] }
+    ]);
     expect(after[0].directions[0].expected).toEqual({
       'A>B': { 'mon-thu': [120], fri: [90], sat: [90], sun: [90] }
     });
+  });
+
+  it('keeps a day one direction lost while the other still has it', () => {
+    const outbound = direction('outbound', { 'B>A': hours(allWeek) });
+    const before = [line('circle', direction('inbound', { 'A>B': hours(allWeek) }), outbound)];
+    const after = [
+      line('circle', direction('inbound', { 'A>B': hours(['mon-thu', 'fri']) }), outbound)
+    ];
+
+    expect(keepLostDays(before, after)).toEqual([
+      { line: 'circle', direction: 'inbound', days: ['sat', 'sun'] }
+    ]);
+    expect(after[0].directions[0].expected['A>B'].sun).toEqual([120]);
   });
 
   it('leaves a line that gained a day alone', () => {
@@ -79,6 +94,23 @@ describe('lostSegments', () => {
         line: 'metropolitan',
         direction: 'outbound',
         from: 'W',
+        to: 'C',
+        days: ['fri', 'mon-thu', 'sat', 'sun']
+      }
+    ]);
+  });
+
+  it('lists a segment that dropped out of the route', () => {
+    const before = [
+      line('central', direction('inbound', { 'A>B': hours(allWeek), 'B>C': hours(allWeek) }))
+    ];
+    const after = [line('central', direction('inbound', { 'A>B': hours(allWeek) }))];
+
+    expect(lostSegments(before, after)).toEqual([
+      {
+        line: 'central',
+        direction: 'inbound',
+        from: 'B',
         to: 'C',
         days: ['fri', 'mon-thu', 'sat', 'sun']
       }

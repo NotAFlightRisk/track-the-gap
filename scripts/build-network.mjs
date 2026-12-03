@@ -3,8 +3,21 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LINE_IDS } from '#lib/config/lines.ts';
 import { keepLostDays, lostRoutes, lostSegments } from './coverage.mjs';
+
+const LINES = [
+  'bakerloo',
+  'central',
+  'circle',
+  'district',
+  'hammersmith-city',
+  'jubilee',
+  'metropolitan',
+  'northern',
+  'piccadilly',
+  'victoria',
+  'waterloo-city'
+];
 
 const DIRECTIONS = ['inbound', 'outbound'];
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../src/lib/data/network.json');
@@ -237,7 +250,7 @@ async function main() {
   const schedules = {};
   const previous = await readFile(OUT, 'utf8').then(JSON.parse, () => ({ lines: [] }));
 
-  for (const lineId of LINE_IDS) {
+  for (const lineId of LINES) {
     console.log(lineId);
     const directions = [];
     schedules[lineId] = new Set();
@@ -251,13 +264,14 @@ async function main() {
   const lost = lostRoutes(previous.lines, lines);
   if (lost.length) throw new Error(`Routes went missing: ${lost.join('; ')}`);
 
+  const nameOf = (id) => (stations[id] ?? previous.stations[id]).name;
   const kept = keepLostDays(previous.lines, lines).map(
-    ({ line, days }) =>
-      `- ${line} ${days.join(', ')}, as TfL only sent ${[...schedules[line]].join(', ')}`
+    ({ line, direction, days }) =>
+      `- ${line} ${direction} ${days.join(', ')}, as TfL only sent ${[...schedules[line]].join(', ')}`
   );
   const gaps = lostSegments(previous.lines, lines).map(
     ({ line, direction, from, to, days }) =>
-      `- ${line} ${direction}, ${stations[from].name} to ${stations[to].name}: ${days.join(', ')}`
+      `- ${line} ${direction}, ${nameOf(from)} to ${nameOf(to)}: ${days.join(', ')}`
   );
   const notes = [
     kept.length && `Kept from the ${dated(previous.generated)} model:\n${kept.join('\n')}`,

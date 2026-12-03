@@ -1,6 +1,6 @@
-/** The day types a line has timetabled headways for, across both of its directions. */
-const dayTypesOf = (line) =>
-  new Set(line.directions.flatMap((d) => Object.values(d.expected).flatMap(Object.keys)));
+/** The day types a direction has timetabled headways for. */
+const dayTypesOf = (direction) =>
+  new Set(Object.values(direction?.expected ?? {}).flatMap(Object.keys));
 
 const sameDirection = (line, direction) =>
   line?.directions.find((d) => d.direction === direction.direction);
@@ -19,35 +19,35 @@ export function lostRoutes(before, after) {
 /** Copies a day type TfL left out back in from the old model, and says which. */
 export function keepLostDays(before, after) {
   const old = new Map(before.map((line) => [line.id, line]));
-  return after.flatMap((line) => {
-    const was = old.get(line.id);
-    const now = dayTypesOf(line);
-    const gone = [...(was ? dayTypesOf(was) : [])].filter((day) => !now.has(day)).sort();
-    if (!gone.length) return [];
-    for (const direction of line.directions) {
-      const hours = sameDirection(was, direction)?.expected ?? {};
+  return after.flatMap((line) =>
+    line.directions.flatMap((direction) => {
+      const was = sameDirection(old.get(line.id), direction);
+      const now = dayTypesOf(direction);
+      const gone = [...dayTypesOf(was)].filter((day) => !now.has(day)).sort();
+      if (!gone.length) return [];
       for (const { from, to } of direction.segments) {
         const key = `${from}>${to}`;
         for (const day of gone) {
-          if (hours[key]?.[day]) (direction.expected[key] ??= {})[day] = hours[key][day];
+          const hours = was.expected[key]?.[day];
+          if (hours) (direction.expected[key] ??= {})[day] = hours;
         }
       }
-    }
-    return [{ line: line.id, days: gone }];
-  });
+      return [{ line: line.id, direction: direction.direction, days: gone }];
+    })
+  );
 }
 
 /** Segments that had hours for a day and don't now, for a human to look over. */
 export function lostSegments(before, after) {
-  const old = new Map(before.map((line) => [line.id, line]));
-  return after.flatMap((line) =>
+  const now = new Map(after.map((line) => [line.id, line]));
+  return before.flatMap((line) =>
     line.directions.flatMap((direction) => {
-      const hours = sameDirection(old.get(line.id), direction)?.expected ?? {};
-      return direction.segments.flatMap(({ from, to }) => {
-        const key = `${from}>${to}`;
-        const gone = Object.keys(hours[key] ?? {})
-          .filter((day) => !direction.expected[key]?.[day])
+      const expected = sameDirection(now.get(line.id), direction)?.expected ?? {};
+      return Object.entries(direction.expected).flatMap(([key, hours]) => {
+        const gone = Object.keys(hours)
+          .filter((day) => !expected[key]?.[day])
           .sort();
+        const [from, to] = key.split('>');
         return gone.length
           ? [{ line: line.id, direction: direction.direction, from, to, days: gone }]
           : [];
