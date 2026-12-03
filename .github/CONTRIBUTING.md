@@ -34,7 +34,7 @@ There's a bit more detail in the [Development](./README.md#development) section 
 2. **Fork it**, and branch off `main`. Name it something descriptive, like `fix/timeout-handling`.
 3. **Keep it focused.** One logical change per PR, please.
 4. **Add tests** covering the new behaviour.
-5. **Run `npm run check`, `npm run lint` and `npm test`** before you push.
+5. **Run `npm run check`, `npm run format:check` and `npm test`** before you push.
 6. **Open the PR**, fill in the template, and link the issue it closes.
 
 Dont worry about getting it perfect first time, we're happy to help get it over the line.
