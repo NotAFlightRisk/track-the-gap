@@ -18,7 +18,7 @@ direction over the same bit of route. That gets compared against the timetabled 
 stop, that day type and that hour, and the ratio is the whole story: near 1 is an even service,
 2 means your wait has doubled.
 
-Branches are kept apart from trunks, beacuse they're different railways. A train only counts
+Branches are kept apart from trunks, because they're different railways. A train only counts
 towards a section if its service pattern actually runs over it. Where lines share track, you get
 the combined corridor headway and each line's own figure side by side.
 
@@ -54,8 +54,9 @@ Or use the button 👇
 
 For Cloudflare Workers it's `ADAPTER=cloudflare npm run build` then `npx wrangler deploy` - the
 config is already in `wrangler.jsonc`, and the app needs `wrangler secret put TFL_APP_KEY` once.
-That's what [track-the-gap.peng.ly](https://track-the-gap.peng.ly/) runs on, deploying itself off
-`main`.
+It claims `track-the-gap.peng.ly` as a custom domain though, so swap in your own, or delete
+`routes` to get a `workers.dev` address. That's what
+[track-the-gap.peng.ly](https://track-the-gap.peng.ly/) runs on, deploying itself off `main`.
 
 ---
 
@@ -89,8 +90,9 @@ Follow the [Development](#development) steps, then `ADAPTER=node npm run build` 
 | ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TFL_APP_KEY`             | none    | Your TfL Unified API key, free from [api-portal.tfl.gov.uk](https://api-portal.tfl.gov.uk/). The API answers without one, at a much lower rate limit. |
 | `TFL_POLL_SECONDS`        | `15`    | How long a live snapshot is held before refetching. Two API calls per refresh, no matter how many people are looking.                                 |
-| `ADAPTER`                 | vercel  | Set to `node` for a self-hosted server build.                                                                                                         |
+| `ADAPTER`                 | vercel  | Set to `node` for a self-hosted server build, or `cloudflare` for Workers.                                                                            |
 | `PUBLIC_PLAUSIBLE_SCRIPT` | none    | Your [Plausible](https://plausible.io/) script URL, to count visits. Read at build time, so set it before building.                                   |
+| `PUBLIC_SENTRY_DSN`       | none    | A Sentry or Bugsink DSN, to report errors. Read at build time too, and with it empty there's no error reporting at all.                               |
 
 Thresholds, the day-type bands and the "insufficient data" cutoff all live in
 `src/lib/config/health.ts` rather than in any component, so you can retune what counts as a gap
@@ -104,7 +106,7 @@ hand-written. `npm run network` rebuilds `src/lib/data/network.json` off the TfL
 
 ## Development
 
-You'll need [Node](https://nodejs.org/) 22 or newer, plus [Git](https://git-scm.com/). It's a
+You'll need [Node](https://nodejs.org/) 22.12+ or 24+, plus [Git](https://git-scm.com/). It's a
 [SvelteKit](https://svelte.dev/docs/kit) app.
 
 ```bash
@@ -138,7 +140,7 @@ and are not official TfL figures.
 <p  align="center">
   <a href="https://github.com/NotAFlightRisk"><img width="64" src="https://pixelflare.cc/iain/gif/penguin-dance.gif" /></a><br>
   <sup>
-    <i>Licensed under <a href="../LICENSE">MIT</a>, © <a href="https://github.com/NotAFlightRisk">NotAFlightRisk</a> 2026</i>
+    <i>Licensed under <a href="https://github.com/NotAFlightRisk/track-the-gap/blob/main/LICENSE">MIT</a>, © <a href="https://github.com/NotAFlightRisk">NotAFlightRisk</a> 2026</i>
   </sup>
 </p>
 
