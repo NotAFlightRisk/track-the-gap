@@ -2,6 +2,7 @@ import { TFL_POLL_SECONDS, TFL_APP_KEY } from '$app/env/private';
 import { waitUntil } from 'cloudflare:workers';
 import { LINE_IDS } from '#lib/config/lines.js';
 import { worstFirst } from '#lib/config/severity.js';
+import type { Prediction } from '#lib/engine/trains.js';
 
 const BASE = 'https://api.tfl.gov.uk';
 const TTL = Math.max(5, Number(TFL_POLL_SECONDS) || 15) * 1000;
@@ -9,20 +10,6 @@ const TIMEOUT = 6_000;
 // isolates barely outlive a visit, so the colo cache holds a reading for the next one
 const SHELF = 'https://track-the-gap.internal/live';
 const SHELF_SECONDS = 600;
-
-export interface Prediction {
-  vehicleId: string;
-  naptanId: string;
-  lineId: string;
-  platformName: string;
-  direction?: string;
-  destinationNaptanId?: string;
-  destinationName?: string;
-  towards: string;
-  expectedArrival: string;
-  timeToStation: number;
-  currentLocation: string;
-}
 
 export interface LineStatus {
   id: string;

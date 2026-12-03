@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { byUnhappiness, quantileStatus, type HealthStatus } from '#lib/config/health.js';
-import { LINES, lineById } from '#lib/config/lines.js';
+import { LINES } from '#lib/config/lines.js';
 import {
   arrivalsOn,
   expectedAt,
@@ -23,7 +23,7 @@ import type {
   StationView,
   StatusCounts
 } from '#lib/types.js';
-import { allLines, corridors, network, stationName } from './network';
+import { corridors, lineModel, network, stationName } from './network';
 import { live, pollSeconds, type LiveData } from './tfl';
 
 const SPARK_TRAINS = 80;
@@ -186,8 +186,9 @@ function buildLine(
   official: LiveData['statuses'][number] | undefined,
   context: Context
 ): LineView {
-  const index = allLines().find((l) => l.id === meta.id);
-  const directions = (index?.directions ?? []).map((d) => buildDirection(d.model, trains, context));
+  const directions = (lineModel(meta.id)?.directions ?? []).map((model) =>
+    buildDirection(model, trains, context)
+  );
 
   const counts = emptyCounts();
   for (const direction of directions) {
@@ -248,20 +249,19 @@ function build(data: LiveData): { lines: LineView[]; meta: Meta } {
   const trainsByLine = new Map<string, Train[]>();
   const corridorArrivals = new Map<string, { lineId: string; at: number }[]>();
 
-  for (const index of allLines()) {
-    const models = index.directions.map((d) => d.model);
-    const trains = buildTrains(byLine.get(index.id) ?? [], models, { stationName });
-    trainsByLine.set(index.id, trains);
-    for (const direction of index.directions) {
-      for (const segment of direction.model.segments) {
+  for (const line of network.lines) {
+    const trains = buildTrains(byLine.get(line.id) ?? [], line.directions, { stationName });
+    trainsByLine.set(line.id, trains);
+    for (const direction of line.directions) {
+      for (const segment of direction.segments) {
         const key = `${segment.from}>${segment.to}`;
         if (!corridors.has(key)) continue;
         const found = arrivalsOn(
           segment,
-          trains.filter((t) => t.direction === direction.model.direction)
+          trains.filter((t) => t.direction === direction.direction)
         );
         const merged = corridorArrivals.get(key) ?? [];
-        for (const { at } of found) merged.push({ lineId: index.id, at });
+        for (const { at } of found) merged.push({ lineId: line.id, at });
         corridorArrivals.set(key, merged);
       }
     }
@@ -281,9 +281,7 @@ function build(data: LiveData): { lines: LineView[]; meta: Meta } {
     meta: {
       fetchedAt: data.fetchedAt,
       stale: data.stale,
-      error: data.error,
-      pollSeconds,
-      generated: network.generated
+      pollSeconds
     }
   };
 }
@@ -314,12 +312,8 @@ export async function networkView(): Promise<NetworkView> {
   };
 }
 
-export async function lineView(slug: string): Promise<{ meta: Meta; line: LineView } | null> {
-  const wanted = LINES.find((l) => l.slug === slug);
-  if (!wanted) return null;
+/** Takes a slug the route's matcher has already vouched for. */
+export async function lineView(slug: string): Promise<{ meta: Meta; line: LineView }> {
   const { lines, meta } = await snapshot();
-  const line = lines.find((l) => l.id === wanted.id);
-  return line ? { meta, line } : null;
+  return { meta, line: lines.find((l) => l.slug === slug)! };
 }
-
-export { lineById };

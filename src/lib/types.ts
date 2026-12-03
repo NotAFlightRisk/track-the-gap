@@ -110,9 +110,7 @@ export interface LineView extends LineSummary {
 export interface Meta {
   fetchedAt: number;
   stale: boolean;
-  error: string | null;
   pollSeconds: number;
-  generated: string;
 }
 
 export interface NetworkView {
