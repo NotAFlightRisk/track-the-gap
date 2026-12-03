@@ -7,7 +7,9 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
 const plausible = process.env.PUBLIC_PLAUSIBLE_SCRIPT ?? '';
+const pulse = plausible ? [new URL(plausible).origin as `${string}.${string}`] : [];
 const sentry = process.env.PUBLIC_SENTRY_DSN ?? '';
+const oops = sentry ? [new URL(sentry).origin as `${string}.${string}`] : [];
 const uploadMaps = Boolean(process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_URL);
 
 const adapters = {
@@ -24,7 +26,24 @@ export default defineConfig({
     'import.meta.env.SENTRY_RELEASE': JSON.stringify(process.env.GITHUB_SHA ?? '')
   },
   plugins: [
-    sveltekit({ preprocess: vitePreprocess(), adapter: adapter() }),
+    sveltekit({
+      preprocess: vitePreprocess(),
+      adapter: adapter(),
+      csp: {
+        mode: 'auto',
+        directives: {
+          'default-src': ['self'],
+          'script-src': ['self', ...pulse],
+          'connect-src': ['self', ...pulse, ...oops],
+          'img-src': ['self', 'data:', 'https://portfolio.peng.ly'],
+          'style-src': ['self', 'unsafe-inline'],
+          'font-src': ['self'],
+          'base-uri': ['none'],
+          'form-action': ['none'],
+          'frame-ancestors': ['none']
+        }
+      }
+    }),
     uploadMaps &&
       sentryVitePlugin({
         telemetry: false,
