@@ -43,6 +43,9 @@ updates:
           - 'vite'
           - 'vitest'
           - '@vitest/*'
+        update-types:
+          - 'minor'
+          - 'patch'
       tooling:
         patterns:
           - 'prettier'
